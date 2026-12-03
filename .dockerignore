@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+cardcatalogue.env
+.git
+src/generated
+# Rådata (8 GB) tas aldrig med i avbilden; den monteras som volym på /data
+data

@@ -1,0 +1,62 @@
+# Production deployment, same pattern as publicomtools: image built and pushed
+# to ghcr.io by CI, run on the shared apps-net network behind Traefik. Not
+# used for local dev, see docker-compose-dev.yml.
+#
+# Deploy prerequisites on the server:
+#   - the external "apps-net" network exists (docker network create apps-net)
+#   - a .env file next to this one (copy .env.example), read by Compose for
+#     the ${VAR} substitution below
+#   - the raw data (bilder, OCR, JSON) in /local/docker/cardcatalogue/data, with
+#     the layout described in README.md. It is mounted read-only.
+#
+# First deploy / after pulling a new image:
+#   docker compose up -d
+#   docker compose exec cardcatalogue npx tsx scripts/import.ts   # first time and after data changes
+# (prisma migrate deploy runs on container start, see docker-entrypoint.sh)
+
+services:
+  cardcatalogue:
+    container_name: cardcatalogue
+    image: ghcr.io/kth-biblioteket/cardcatalogue:${REPO_TYPE}
+    restart: always
+    environment:
+      TZ: ${TZ}
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@cardcatalogue-db:5432/${DB_DATABASE}
+      # Must match both the Traefik PathPrefix below AND the BASE_PATH the
+      # image was built with (see Dockerfile).
+      BASE_PATH: ${PATHPREFIX}
+    volumes:
+      - "/local/docker/cardcatalogue/data:/data:ro"
+    depends_on:
+      - cardcatalogue-db
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.cardcatalogue.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`${PATHPREFIX}`)"
+      - "traefik.http.routers.cardcatalogue.entrypoints=websecure"
+      - "traefik.http.routers.cardcatalogue.tls=true"
+      - "traefik.http.routers.cardcatalogue.tls.certresolver=myresolver"
+    networks:
+      - "apps-net"
+
+  cardcatalogue-db:
+    container_name: cardcatalogue-db
+    # Same exact patch version as docker-compose-dev.yml.
+    image: postgres:16.14-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - persistent-cardcatalogue-db:/var/lib/postgresql/data
+    networks:
+      - "apps-net"
+
+volumes:
+  persistent-cardcatalogue-db:
+    name: persistent-cardcatalogue-db
+
+networks:
+  apps-net:
+    external: true

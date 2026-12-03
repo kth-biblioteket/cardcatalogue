@@ -1,0 +1,209 @@
+/**
+ * Imports the raw catalogue data in DATA_DIR into PostgreSQL.
+ *
+ *   npm run import                 # all five catalogues
+ *   npm run import -- 1913-1960    # one or more, by slug
+ *
+ * Idempotent: a catalogue's subjects and cards are replaced inside one
+ * transaction, so it is safe to run again after fixing or improving the data.
+ * Never writes to DATA_DIR.
+ */
+import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
+import { Prisma, PrismaClient } from "../src/generated/prisma/client";
+import { CATALOGUES, imageRelPath, type CatalogueConfig } from "../src/lib/catalogues";
+
+const db = new PrismaClient();
+const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "./data");
+const BATCH = 5000;
+
+type RawCard = {
+  imageId: number;
+  position: number;
+  hidden?: boolean;
+  ocrText?: string | null;
+  indexTextList?: { indexText: string }[];
+};
+type RawSubject = {
+  id: number;
+  /** The export nests the whole parent subject here, not just its id. */
+  parent: { id: number } | null;
+  position: number;
+  startPosition: number;
+  endPosition: number;
+  textMap: Record<string, { name: string }>;
+};
+type RawLang = { title?: string; tabTitle?: string; description?: string; about?: string };
+
+function readJson<T>(file: string): T {
+  return JSON.parse(fs.readFileSync(file, "utf8")) as T;
+}
+
+/** OCR files and cards.json start with a byte order mark. */
+function clean(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const t = text.replace(/^﻿/, "").trim();
+  return t === "" ? null : t;
+}
+
+/** Which picture numbers exist on disk. One readdir per folder, not one stat per card. */
+function picturesOnDisk(c: CatalogueConfig): Set<number> {
+  const found = new Set<number>();
+  const root = path.join(DATA_DIR, c.folder, "pictures");
+  const dirs = c.sharded
+    ? fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(root, d.name))
+    : [root];
+  for (const dir of dirs) {
+    for (const f of fs.readdirSync(dir)) {
+      const m = /^(\d+)\.jpg$/i.exec(f);
+      // Only exact-width names count: a stray "0015103.jpg" must not be taken for card 15103.
+      if (m && m[1].length === c.filenameLen) found.add(Number(m[1]));
+    }
+  }
+  return found;
+}
+
+async function importCatalogue(c: CatalogueConfig) {
+  const meta = path.join(DATA_DIR, c.folder, "metadata");
+  const cat = readJson<{ catalogueType: string; langTextMap: Record<string, RawLang> }>(path.join(meta, "catalogue.json"));
+  const rawCards = readJson<RawCard[]>(path.join(meta, "cards.json"));
+  const rawSubjects = readJson<RawSubject[]>(path.join(meta, "subjects.json"));
+  const onDisk = picturesOnDisk(c);
+
+  const sv = cat.langTextMap.sv ?? {};
+  const en = cat.langTextMap.en ?? {};
+
+  // The export lists some cards more than once (1848: 446 identical rows). Merge by position.
+  const byPos = new Map<number, RawCard>();
+  let duplicates = 0;
+  for (const x of rawCards) {
+    const prev = byPos.get(x.position);
+    if (!prev) {
+      byPos.set(x.position, { ...x });
+      continue;
+    }
+    duplicates++;
+    prev.hidden = prev.hidden || x.hidden;
+    prev.ocrText = prev.ocrText ?? x.ocrText;
+    prev.indexTextList = [...(prev.indexTextList ?? []), ...(x.indexTextList ?? [])];
+  }
+
+  // SYSTEMATIC catalogues (the 1827-1913 ones) have cards.json padded with rows for pictures that
+  // do not exist (1849-1853: 548 rows, 64 pictures), so a card without a picture is dropped there.
+  // The ALPHABETICAL one keeps them (hasImage=false): its OCR text is worth searching regardless.
+  const dropNoImage = cat.catalogueType === "SYSTEMATIC";
+  let dropped = 0;
+  const cards: Prisma.CardCreateManyInput[] = [];
+  for (const x of byPos.values()) {
+    const hasImage = onDisk.has(x.position);
+    if (!hasImage && dropNoImage) {
+      dropped++;
+      continue;
+    }
+    const ocrText = clean(x.ocrText);
+    const indexText = clean([...new Set((x.indexTextList ?? []).map((i) => i.indexText))].join(" "));
+    cards.push({
+      catalogueSlug: c.slug,
+      position: x.position,
+      hidden: x.hidden ?? false,
+      hasImage,
+      ocrText,
+      indexText,
+      searchText: [ocrText, indexText].filter(Boolean).join("\n") || null,
+    });
+  }
+  const imageCount = cards.filter((x) => x.hasImage).length;
+  const noImage = cards.length - imageCount;
+  const stray = [...onDisk].filter((p) => !byPos.has(p)).length;
+
+  await db.$transaction(
+    async (tx) => {
+      await tx.catalogue.upsert({
+        where: { slug: c.slug },
+        create: {
+          slug: c.slug,
+          sortOrder: c.sortOrder,
+          kind: cat.catalogueType,
+          titleSv: sv.title ?? c.slug,
+          titleEn: en.title ?? sv.title ?? c.slug,
+          tabTitleSv: sv.tabTitle ?? c.slug,
+          tabTitleEn: en.tabTitle ?? sv.tabTitle ?? c.slug,
+          descriptionSv: sv.description ?? null,
+          descriptionEn: en.description ?? null,
+          aboutSv: sv.about ?? null,
+          aboutEn: en.about ?? null,
+          cardCount: cards.length,
+          imageCount,
+        },
+        update: {
+          sortOrder: c.sortOrder,
+          kind: cat.catalogueType,
+          titleSv: sv.title ?? c.slug,
+          titleEn: en.title ?? sv.title ?? c.slug,
+          tabTitleSv: sv.tabTitle ?? c.slug,
+          tabTitleEn: en.tabTitle ?? sv.tabTitle ?? c.slug,
+          descriptionSv: sv.description ?? null,
+          descriptionEn: en.description ?? null,
+          aboutSv: sv.about ?? null,
+          aboutEn: en.about ?? null,
+          cardCount: cards.length,
+          imageCount,
+        },
+      });
+      await tx.subject.deleteMany({ where: { catalogueSlug: c.slug } });
+      await tx.card.deleteMany({ where: { catalogueSlug: c.slug } });
+      if (rawSubjects.length) {
+        await tx.subject.createMany({
+          data: rawSubjects.map((s) => ({
+            catalogueSlug: c.slug,
+            id: s.id,
+            parentId: s.parent?.id ?? null,
+            position: s.position,
+            startPosition: s.startPosition,
+            endPosition: s.endPosition,
+            nameSv: s.textMap.sv?.name ?? s.textMap.en?.name ?? "",
+            nameEn: s.textMap.en?.name ?? s.textMap.sv?.name ?? "",
+          })),
+        });
+      }
+      for (let i = 0; i < cards.length; i += BATCH) {
+        await tx.card.createMany({ data: cards.slice(i, i + BATCH) });
+      }
+    },
+    { timeout: 10 * 60 * 1000, maxWait: 60 * 1000 },
+  );
+
+  console.log(
+    `${c.slug}: ${cards.length} cards, ${rawSubjects.length} subjects, ${imageCount} with picture` +
+      (duplicates ? `, ${duplicates} duplicate rows merged` : "") +
+      (dropped ? `, ${dropped} rows without picture skipped` : "") +
+      (noImage ? `, ${noImage} kept WITHOUT picture` : "") +
+      (stray ? `, ${stray} picture file(s) not in cards.json` : "") +
+      (cards.every((x) => x.ocrText === null) ? "" : `, ${cards.filter((x) => x.ocrText).length} with OCR`) +
+      ` (example path: ${imageRelPath(c, cards[0]?.position ?? 1)})`,
+  );
+}
+
+async function main() {
+  const wanted = process.argv.slice(2);
+  const list = wanted.length ? CATALOGUES.filter((c) => wanted.includes(c.slug)) : CATALOGUES;
+  if (wanted.length && list.length !== wanted.length) {
+    const known = CATALOGUES.map((c) => c.slug).join(", ");
+    throw new Error(`Unknown catalogue slug in [${wanted.join(", ")}]. Known: ${known}`);
+  }
+  if (!fs.existsSync(DATA_DIR)) throw new Error(`DATA_DIR does not exist: ${DATA_DIR}`);
+  console.log(`DATA_DIR = ${DATA_DIR}`);
+  for (const c of list) {
+    const t = Date.now();
+    await importCatalogue(c);
+    console.log(`  (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  }
+  await db.$disconnect();
+}
+
+main().catch(async (e) => {
+  console.error(e);
+  await db.$disconnect();
+  process.exit(1);
+});

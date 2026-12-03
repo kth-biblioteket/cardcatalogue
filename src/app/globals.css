@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-figtree);
+
+  /* KTH's official brand palette (KTH grafisk manual), same tokens as publicomtools. */
+  --color-kth-blue: #004791;
+  --color-kth-navy: #000061;
+  --color-kth-sky: #6298d2;
+  --color-kth-light-blue: #def0ff;
+  --color-kth-sand: #ebe5e0;
+
+  --color-ink: #1c1f24;
+  --color-muted: #5c6470;
+  --color-faint: #8a929c;
+  --color-page: #ffffff;
+  --color-line: #d6dadf;
+  --color-line-soft: #e6e9ec;
+  --color-card: #fdf8e1; /* the colour of the paper cards */
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--color-kth-sky);
+  outline-offset: 2px;
+}

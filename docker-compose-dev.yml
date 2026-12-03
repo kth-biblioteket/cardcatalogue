@@ -1,0 +1,64 @@
+# Local dev. Not used in production, see docker-compose.yml. Same service
+# names, network and Postgres version as production; differences are no
+# Traefik (ports published directly) and Dockerfile-dev with hot reload.
+#
+# Host ports 3004/5436 so it can run alongside the other local dev servers.
+#
+# Usage:
+#   docker compose -f docker-compose-dev.yml up -d cardcatalogue-db   # only the database
+#   docker compose -f docker-compose-dev.yml up -d                    # database + app
+
+services:
+  cardcatalogue-db:
+    container_name: cardcatalogue-db
+    image: postgres:16.14-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    ports:
+      - "5436:5432"
+    volumes:
+      - persistent-cardcatalogue-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    networks:
+      - "apps-net"
+
+  # Source is bind-mounted for hot reload; node_modules is a named volume
+  # seeded from the image, so changing package.json needs
+  # `docker compose -f docker-compose-dev.yml up -d --build`.
+  cardcatalogue:
+    container_name: cardcatalogue
+    build:
+      context: .
+      dockerfile: Dockerfile-dev
+    restart: always
+    environment:
+      TZ: ${TZ}
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@cardcatalogue-db:5432/${DB_DATABASE}
+      DATA_DIR: /app/data
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "3004:3004"
+    volumes:
+      - .:/app
+      - cardcatalogue-node-modules:/app/node_modules
+    depends_on:
+      cardcatalogue-db:
+        condition: service_healthy
+    networks:
+      - "apps-net"
+
+volumes:
+  persistent-cardcatalogue-db:
+  cardcatalogue-node-modules:
+
+networks:
+  apps-net:
+    external: true

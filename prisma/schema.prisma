@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// One of the five scanned card catalogues. The slug is the folder name in
+/// DATA_DIR, e.g. "1848", "1849-1853", "1854-1887", "1888-1913", "1913-1960".
+/// Everything here is filled by scripts/import.ts from the catalogue.json files.
+model Catalogue {
+  slug          String    @id
+  sortOrder     Int
+  /// "SYSTEMATIC" (browse by subject tree) or "ALPHABETICAL" (full text)
+  kind          String
+  titleSv       String
+  titleEn       String
+  tabTitleSv    String
+  tabTitleEn    String
+  /// HTML from the Softagent export, shown on the catalogue page
+  descriptionSv String?
+  descriptionEn String?
+  aboutSv       String?
+  aboutEn       String?
+  /// Cards in cards.json
+  cardCount     Int
+  /// Cards that actually have a picture file in DATA_DIR
+  imageCount    Int
+  cards         Card[]
+  subjects      Subject[]
+}
+
+/// Subject tree of the systematic catalogues (A Mathematik > Aa Mathematik i allmänhet ...).
+/// startPosition..endPosition is the range of card positions the subject covers.
+model Subject {
+  catalogueSlug String
+  catalogue     Catalogue @relation(fields: [catalogueSlug], references: [slug], onDelete: Cascade)
+  /// id from the Softagent export, unique within the catalogue
+  id            Int
+  parentId      Int?
+  position      Int
+  startPosition Int
+  endPosition   Int
+  nameSv        String
+  nameEn        String
+
+  @@id([catalogueSlug, id])
+  @@index([catalogueSlug, startPosition])
+}
+
+/// One card (one picture). position = the picture number (imageId in the export).
+model Card {
+  catalogueSlug String
+  catalogue     Catalogue @relation(fields: [catalogueSlug], references: [slug], onDelete: Cascade)
+  position      Int
+  hidden        Boolean   @default(false)
+  hasImage      Boolean   @default(true)
+  /// OCR text without BOM. Only the 1913-1960 catalogue has it.
+  ocrText       String?
+  /// First entry word of the page, from the older catalogues' indexTextList
+  indexText     String?
+  /// ocrText + indexText, what the search runs on. See the search indexes in the init migration.
+  searchText    String?
+
+  @@id([catalogueSlug, position])
+}
