@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { catalogueLabel, formatNumber, getCatalogueConfig, unitFor, yearLabel } from "@/lib/catalogues";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -18,35 +19,51 @@ function buildTree(flat: Subject[]): Node[] {
   return roots;
 }
 
-function SubjectList({ nodes, slug }: { nodes: Node[]; slug: string }) {
+function Range({ n }: { n: Node }) {
   return (
-    <ul className="ml-4 border-l border-line-soft pl-3">
-      {nodes.map((n) => (
-        <li key={n.id} className="py-0.5">
-          {n.children.length ? (
-            <details>
-              <summary className="cursor-pointer">
-                <Link href={`/kort/${slug}/${n.startPosition}`} className="text-kth-blue hover:underline">
-                  {n.nameSv}
-                </Link>{" "}
-                <span className="text-xs text-faint">
-                  kort {n.startPosition}–{n.endPosition}
-                </span>
-              </summary>
-              <SubjectList nodes={n.children} slug={slug} />
-            </details>
-          ) : (
-            <>
-              <Link href={`/kort/${slug}/${n.startPosition}`} className="text-kth-blue hover:underline">
-                {n.nameSv}
-              </Link>{" "}
-              <span className="text-xs text-faint">
-                kort {n.startPosition}–{n.endPosition}
-              </span>
-            </>
-          )}
-        </li>
-      ))}
+    <span className="whitespace-nowrap text-sm text-kth-muted">
+      {n.startPosition === n.endPosition ? n.startPosition : `${n.startPosition}–${n.endPosition}`}
+    </span>
+  );
+}
+
+function SubjectList({ nodes, slug, top = false }: { nodes: Node[]; slug: string; top?: boolean }) {
+  return (
+    <ul className={top ? "divide-y divide-kth-line" : "ml-3 border-l-2 border-kth-line pl-4"}>
+      {nodes.map((n) => {
+        const link = (
+          <Link
+            href={`/kort/${slug}/${n.startPosition}`}
+            className={`rounded-md hover:text-kth-blue hover:underline hover:underline-offset-4 ${top ? "text-lg font-semibold" : ""}`}
+          >
+            {n.nameSv}
+          </Link>
+        );
+        return (
+          <li key={n.id} className={top ? "py-3" : "py-1"}>
+            {n.children.length ? (
+              <details className="group">
+                <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-3 shrink-0 text-kth-muted transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                  >
+                    ›
+                  </span>
+                  {link} <Range n={n} />
+                </summary>
+                <div className="mt-1">
+                  <SubjectList nodes={n.children} slug={slug} />
+                </div>
+              </details>
+            ) : (
+              <div className="flex flex-wrap items-baseline gap-x-3 pl-6">
+                {link} <Range n={n} />
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -61,7 +78,9 @@ export default async function CataloguePage({ params, searchParams }: PageProps<
   const { slug } = await params;
   const sp = await searchParams;
   const catalogue = await db.catalogue.findUnique({ where: { slug } });
-  if (!catalogue) notFound();
+  const cfg = getCatalogueConfig(slug);
+  if (!catalogue || !cfg) notFound();
+  const unit = unitFor(catalogue.kind);
 
   // "Gå till kort nr" form (GET ?pos=123)
   const pos = Number(typeof sp.pos === "string" ? sp.pos : NaN);
@@ -76,44 +95,60 @@ export default async function CataloguePage({ params, searchParams }: PageProps<
   return (
     <div>
       <p className="text-sm">
-        <Link href="/katalog" className="text-kth-blue underline">
+        <Link href="/katalog" className="prose-link">
           Kataloger
         </Link>
       </p>
-      <h1 className="mt-1 text-3xl font-semibold text-kth-navy">{catalogue.tabTitleSv}</h1>
-      <p className="mt-2 text-muted">
-        {catalogue.imageCount.toLocaleString("sv-SE")} kort ·{" "}
-        {catalogue.kind === "SYSTEMATIC" ? "ordnad efter ämne" : "alfabetisk"}
+      <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{yearLabel(cfg)}</h1>
+      <p className="mt-1 text-xl font-semibold">{catalogueLabel(cfg)}</p>
+      <p className="mt-3 max-w-3xl">
+        {formatNumber(catalogue.imageCount)} {unit.many},{" "}
+        {catalogue.kind === "SYSTEMATIC" ? "ordnade efter ämne." : "ordnade alfabetiskt och sökbara i hela texten."}
       </p>
 
-      <form method="get" className="mt-4 flex items-center gap-2 text-sm">
-        <label htmlFor="pos">Gå till kort nr</label>
-        <input
-          id="pos"
-          name="pos"
-          type="number"
-          min={1}
-          max={catalogue.cardCount}
-          required
-          className="w-28 rounded border border-faint px-2 py-1"
-        />
-        <button type="submit" className="rounded bg-kth-blue px-3 py-1 font-semibold text-white hover:bg-kth-navy">
-          Gå
-        </button>
-        <Link href={`/kort/${slug}/1`} className="ml-4 text-kth-blue underline">
-          Börja från första kortet
+      <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4">
+        <form method="get" className="flex items-end gap-2">
+          <div>
+            <label htmlFor="pos" className="block text-sm font-medium">
+              Gå till {unit.one} nummer
+            </label>
+            <input
+              id="pos"
+              name="pos"
+              type="number"
+              min={1}
+              max={catalogue.cardCount}
+              required
+              className="mt-1 w-36 rounded-md border border-kth-line bg-white px-3 py-2"
+            />
+          </div>
+          <button
+            type="submit"
+            className="inline-flex h-10 items-center rounded-md bg-kth-blue px-6 text-sm font-medium text-white shadow hover:bg-kth-blue/90"
+          >
+            Gå
+          </button>
+        </form>
+        <Link href={`/kort/${slug}/1`} className="prose-link py-2">
+          Börja från första {unit.one === "sida" ? "sidan" : "kortet"}
         </Link>
-      </form>
+        {catalogue.kind === "ALPHABETICAL" && (
+          <Link href={`/?k=${slug}`} className="prose-link py-2">
+            Sök i katalogen
+          </Link>
+        )}
+      </div>
 
       {tree.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold">Ämnesträd</h2>
-          <p className="text-sm text-muted">
-            Katalogen är ordnad efter ämne. Notera att material som tillkommit senare finns i de andra delkatalogerna
-            (tillväxtkatalogerna), så sök i samma ämne i alla delar.
+        <section className="mt-10" aria-labelledby="amnen">
+          <h2 id="amnen" className="text-2xl">
+            Ämnen
+          </h2>
+          <p className="mt-2 max-w-3xl">
+            Välj ett ämne för att komma till dess första sida. Siffrorna visar vilka sidor ämnet omfattar.
           </p>
-          <div className="mt-3 -ml-4">
-            <SubjectList nodes={tree} slug={slug} />
+          <div className="card-shadow mt-4 rounded-xl bg-white px-5 py-2 sm:px-6">
+            <SubjectList nodes={tree} slug={slug} top />
           </div>
         </section>
       )}

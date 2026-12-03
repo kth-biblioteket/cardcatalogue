@@ -1,35 +1,92 @@
 @import "tailwindcss";
 
+/*
+ * Same look as spacefinder (kth-biblioteket): navy header with the white KTH logotype, white page,
+ * rounded cards with soft shadows, pill shaped controls, black text, Figtree for everything.
+ *
+ * Colours are the primary colours of KTH's graphic profile (intra.kth.se, "Profilfärger"):
+ * white, sand #ebe5e0, KTH blue #004791, sky blue #6298d2, navy #000061, light blue #def0ff.
+ * Neutrals (line, soft, muted) are the ones already used in the library's other apps.
+ */
 @theme inline {
+  /* Figtree for all text on the web, code and OCR text included. */
   --font-sans: var(--font-figtree);
+  --font-mono: var(--font-figtree);
 
-  /* KTH's official brand palette (KTH grafisk manual), same tokens as publicomtools. */
   --color-kth-blue: #004791;
   --color-kth-navy: #000061;
   --color-kth-sky: #6298d2;
-  --color-kth-light-blue: #def0ff;
+  --color-kth-pale: #def0ff; /* light blue: hover and selection */
   --color-kth-sand: #ebe5e0;
 
-  --color-ink: #1c1f24;
-  --color-muted: #5c6470;
-  --color-faint: #8a929c;
-  --color-page: #ffffff;
-  --color-line: #d6dadf;
-  --color-line-soft: #e6e9ec;
-  --color-card: #fdf8e1; /* the colour of the paper cards */
+  --color-kth-ink: #000000;
+  --color-kth-muted: #5c6470;
+  --color-kth-line: #d6dadf;
+  --color-kth-soft: #eef0f2; /* secondary controls, like spacefinder's pills */
+  --color-kth-mark: #fff0b0; /* the marker pen on a search hit */
+
+  --radius-card: 0.75rem;
 }
 
 body {
-  background: var(--color-page);
-  color: var(--color-ink);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  background: #ffffff;
+  color: var(--color-kth-ink);
+  -webkit-font-smoothing: antialiased;
 }
 
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible {
-  outline: 3px solid var(--color-kth-sky);
+h1,
+h2,
+h3,
+h4 {
+  color: var(--color-kth-navy);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Running text: a link must not rely on colour alone. */
+.prose-link {
+  color: var(--color-kth-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose-link:hover {
+  color: var(--color-kth-navy);
+}
+
+/* Cards, as in spacefinder's result list. */
+.card-shadow {
+  box-shadow: 0 3px 18px -4px rgb(0 0 0 / 0.18);
+}
+.card-shadow-hover:hover {
+  box-shadow: 0 5px 24px -4px rgb(0 0 0 / 0.22);
+}
+
+/* A scanned card lying on a surface. */
+.scan {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 1px 2px rgb(0 0 0 / 0.16),
+    0 8px 16px -8px rgb(0 0 0 / 0.3);
+}
+
+mark {
+  background: var(--color-kth-mark);
+  color: inherit;
+  padding: 0 0.15em;
+  border-radius: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-kth-blue);
   outline-offset: 2px;
+}
+/* On the navy surfaces a blue ring would vanish. */
+.on-dark :focus-visible,
+.on-dark:focus-visible {
+  outline-color: #ffffff;
+}
+
+::selection {
+  background: var(--color-kth-sky);
+  color: #ffffff;
 }

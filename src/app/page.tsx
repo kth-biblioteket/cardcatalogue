@@ -1,4 +1,7 @@
+import { Search } from "lucide-react";
 import Link from "next/link";
+import { CatalogueList } from "@/components/catalogue-list";
+import { formatNumber, getCatalogueConfig, unitFor } from "@/lib/catalogues";
 import { db } from "@/lib/db";
 import { searchCards, tokenize } from "@/lib/search";
 import { imageUrl } from "@/lib/urls";
@@ -7,20 +10,15 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 40;
 
+const outlineButton =
+  "inline-flex h-10 items-center rounded-md border border-kth-line bg-white px-5 text-sm font-medium shadow-sm hover:bg-kth-pale";
+
 /** «match» markers from ts_headline → <mark> */
 function Snippet({ text }: { text: string }) {
   const parts = text.split(/(«[^»]*»)/g);
   return (
-    <p className="whitespace-pre-line text-sm text-ink">
-      {parts.map((p, i) =>
-        p.startsWith("«") ? (
-          <mark key={i} className="bg-kth-light-blue px-0.5 font-semibold">
-            {p.slice(1, -1)}
-          </mark>
-        ) : (
-          p
-        ),
-      )}
+    <p className="mt-2 whitespace-pre-line text-base leading-relaxed">
+      {parts.map((p, i) => (p.startsWith("«") ? <mark key={i}>{p.slice(1, -1)}</mark> : p))}
     </p>
   );
 }
@@ -33,112 +31,160 @@ export default async function SearchPage({ searchParams }: PageProps<"/">) {
   const page = Math.max(1, Number(typeof sp.sida === "string" ? sp.sida : 1) || 1);
 
   const catalogues = await db.catalogue.findMany({ orderBy: { sortOrder: "asc" } });
-  const result = tokenize(q).length
+  const titles = new Map(catalogues.map((c) => [c.slug, c.tabTitleSv]));
+  const searched = tokenize(q).length > 0;
+  const result = searched
     ? await searchCards({ q, catalogue, fuzzy, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE })
     : null;
 
-  const params = (extra: Record<string, string>) => {
-    const u = new URLSearchParams({ q, ...(catalogue ? { k: catalogue } : {}), ...(fuzzy ? { fuzzy: "1" } : {}), ...extra });
+  const pageHref = (n: number) => {
+    const u = new URLSearchParams({ q, ...(catalogue ? { k: catalogue } : {}), ...(fuzzy ? { fuzzy: "1" } : {}), sida: String(n) });
     return `/?${u.toString()}`;
   };
+  const example = (term: string) => `/?${new URLSearchParams({ q: term }).toString()}`;
 
   return (
     <div>
-      <h1 className="text-3xl font-semibold text-kth-navy">Sök i kortkatalogerna</h1>
-      <p className="mt-2 max-w-2xl text-muted">
-        Fritextsök i bibliotekets inskannade kataloger. Katalogen 1913–1960 är sökbar i hela texten. I de äldre
-        katalogerna (1827–1913) finns bara första uppslagsordet per sida, så där är det oftast bättre att{" "}
-        <Link href="/katalog" className="text-kth-blue underline">
-          bläddra via ämnesträdet
-        </Link>
-        .
-      </p>
+      <section>
+        <h1 className="text-2xl sm:text-3xl">Sök i bibliotekets gamla kataloger</h1>
+        {!searched && (
+          <p className="mt-3 max-w-3xl text-lg leading-snug">
+            Här kan du söka i KTH Bibliotekets inskannade kortkataloger från 1827 till 1960. Sök på ett ord i katalogen
+            1913–1960, eller bläddra bland ämnen i de äldre katalogerna.
+          </p>
+        )}
 
-      <form action="" method="get" className="mt-6 space-y-3">
-        <div className="flex gap-2">
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder="Till exempel Polhem, Linné eller fa*"
-            aria-label="Sökord"
-            className="min-w-0 flex-1 rounded border border-faint px-3 py-2 text-lg"
-            autoFocus
-          />
-          <button type="submit" className="rounded bg-kth-blue px-5 py-2 font-semibold text-white hover:bg-kth-navy">
-            Sök
-          </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <label className="flex items-center gap-2">
-            Katalog
-            <select name="k" defaultValue={catalogue ?? ""} className="rounded border border-faint px-2 py-1">
-              <option value="">Alla</option>
-              {catalogues.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {c.tabTitleSv}
-                </option>
-              ))}
-            </select>
+        <form method="get" className="card-shadow mt-5 rounded-xl bg-white p-4 sm:p-5">
+          <label htmlFor="q" className="sr-only">
+            Sökord
           </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="fuzzy" value="1" defaultChecked={fuzzy} />
-            Tolerera felstavningar och OCR-fel
-          </label>
-        </div>
-      </form>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search aria-hidden="true" className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-kth-muted" />
+              <input
+                id="q"
+                type="search"
+                name="q"
+                defaultValue={q}
+                placeholder="Sök i katalogerna, till exempel Polhem"
+                className="w-full rounded-full border border-kth-line bg-white py-3 pl-12 pr-4 text-base"
+                autoFocus={!searched}
+              />
+            </div>
+            <button
+              type="submit"
+              className="inline-flex h-12 items-center justify-center rounded-md bg-kth-blue px-8 text-base font-medium text-white shadow hover:bg-kth-blue/90"
+            >
+              Sök
+            </button>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm font-medium">
+            <label className="flex items-center gap-2">
+              Katalog
+              <select name="k" defaultValue={catalogue ?? ""} className="rounded-md border border-kth-line bg-white px-3 py-1.5 font-normal">
+                <option value="">Alla</option>
+                {catalogues.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.tabTitleSv}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="checkbox" name="fuzzy" value="1" defaultChecked={fuzzy} className="size-4 rounded accent-kth-blue" />
+              Tillåt stavfel och OCR-fel
+            </label>
+          </div>
+        </form>
+
+        {!searched && (
+          <p className="mt-4 max-w-3xl">
+            Du kan till exempel söka på{" "}
+            <Link href={example("Polhem")} className="prose-link">
+              Polhem
+            </Link>
+            ,{" "}
+            <Link href={example("Christopher Polhem")} className="prose-link">
+              Christopher Polhem
+            </Link>{" "}
+            eller{" "}
+            <Link href={example("elektr*")} className="prose-link">
+              elektr*
+            </Link>
+            , där stjärnan står för resten av ordet.
+          </p>
+        )}
+      </section>
 
       {result && (
         <section className="mt-8" aria-live="polite">
-          <h2 className="text-lg font-semibold">
+          <h2 className="text-xl">
             {result.total === 0
-              ? "Inga träffar"
-              : `${result.capped ? `Mer än ${result.total - 1}` : result.total} träffar`}
+              ? `Inga träffar för ”${q}”`
+              : `${result.capped ? `Fler än ${formatNumber(result.total - 1)}` : formatNumber(result.total)} träffar för ”${q}”`}
           </h2>
-          {result.total === 0 && !fuzzy && (
-            <p className="mt-1 text-sm text-muted">
-              Prova att kryssa i &quot;Tolerera felstavningar och OCR-fel&quot;, eller sök med wildcard (till exempel{" "}
-              <code>polh*</code>).
+          {result.total === 0 && (
+            <p className="mt-2 max-w-3xl">
+              Prova färre ord, skriv början av ordet med en stjärna (till exempel <strong>polh*</strong>)
+              {fuzzy ? "." : " eller kryssa i att stavfel ska tillåtas."} Katalogerna från före 1913 är bara sökbara på
+              första uppslagsordet per sida, så bläddra gärna bland ämnena där.
             </p>
           )}
-          <ul className="mt-4 divide-y divide-line-soft">
-            {result.hits.map((h) => (
-              <li key={`${h.catalogueSlug}/${h.position}`} className="flex gap-4 py-3">
-                <Link href={`/kort/${h.catalogueSlug}/${h.position}`} className="shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={imageUrl(h.catalogueSlug, h.position, 240)}
-                    alt={`Kort ${h.position} i katalogen ${h.catalogueSlug}`}
-                    width={240}
-                    height={145}
-                    loading="lazy"
-                    className="h-auto w-40 border border-line sm:w-60"
-                  />
-                </Link>
-                <div className="min-w-0">
-                  <Link
-                    href={`/kort/${h.catalogueSlug}/${h.position}`}
-                    className="font-semibold text-kth-blue hover:underline"
-                  >
-                    Katalog {h.catalogueSlug}, kort {h.position}
+          <ul className="mt-4 space-y-4">
+            {result.hits.map((h) => {
+              const cfg = getCatalogueConfig(h.catalogueSlug);
+              const unit = unitFor(cfg?.kind ?? "ALPHABETICAL");
+              return (
+                <li
+                  key={`${h.catalogueSlug}/${h.position}`}
+                  className="card-shadow card-shadow-hover flex gap-4 rounded-xl bg-white p-4 sm:gap-5 sm:p-5"
+                >
+                  <Link href={`/kort/${h.catalogueSlug}/${h.position}`} className="shrink-0 self-start rounded-md">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imageUrl(h.catalogueSlug, h.position, 240)}
+                      alt={`${unit.cap} ${h.position} i ${titles.get(h.catalogueSlug) ?? h.catalogueSlug}`}
+                      width={240}
+                      height={145}
+                      loading="lazy"
+                      className="scan h-auto w-32 rounded-md sm:w-56"
+                    />
                   </Link>
-                  <Snippet text={h.snippet} />
-                </div>
-              </li>
-            ))}
+                  <div className="min-w-0">
+                    <Link
+                      href={`/kort/${h.catalogueSlug}/${h.position}`}
+                      className="rounded-md text-lg font-semibold hover:text-kth-blue md:text-xl"
+                    >
+                      {unit.cap} {formatNumber(h.position)}
+                    </Link>
+                    <p className="text-sm text-kth-muted">{titles.get(h.catalogueSlug) ?? h.catalogueSlug}</p>
+                    <Snippet text={h.snippet} />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-          <nav className="mt-6 flex gap-6 text-sm font-medium" aria-label="Sidor">
+          <nav className="mt-6 flex gap-3" aria-label="Sidor med träffar">
             {page > 1 && (
-              <Link href={params({ sida: String(page - 1) })} className="text-kth-blue underline">
-                ← Föregående
+              <Link href={pageHref(page - 1)} className={outlineButton}>
+                Föregående
               </Link>
             )}
             {result.hits.length === PAGE_SIZE && page * PAGE_SIZE < result.total && (
-              <Link href={params({ sida: String(page + 1) })} className="text-kth-blue underline">
-                Nästa →
+              <Link href={pageHref(page + 1)} className={outlineButton}>
+                Nästa
               </Link>
             )}
           </nav>
+        </section>
+      )}
+
+      {!searched && (
+        <section className="mt-12" aria-labelledby="kataloger">
+          <h2 id="kataloger" className="mb-5 text-2xl">
+            Kataloger
+          </h2>
+          <CatalogueList catalogues={catalogues} hideSearchLink />
         </section>
       )}
     </div>
