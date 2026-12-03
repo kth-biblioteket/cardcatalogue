@@ -27,3 +27,6 @@ cardcatalogue.env
 next-env.d.ts
 
 /src/generated/prisma
+
+# OCR-text för de äldre katalogerna (genereras av scripts/ocr-old.sh)
+/ocr-old/

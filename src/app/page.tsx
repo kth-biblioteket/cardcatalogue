@@ -49,8 +49,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/">) {
         <h1 className="text-2xl sm:text-3xl">Sök i bibliotekets gamla kataloger</h1>
         {!searched && (
           <p className="mt-3 max-w-3xl text-lg leading-snug">
-            Här kan du söka i KTH Bibliotekets inskannade kortkataloger från 1827 till 1960. Sök på ett ord i katalogen
-            1913–1960, eller bläddra bland ämnen i de äldre katalogerna.
+            Här kan du söka i KTH Bibliotekets inskannade kortkataloger från 1827 till 1960. Sök på ett ord i alla katalogerna, eller
+            bläddra bland ämnen i de äldre.
           </p>
         )}
 
@@ -126,8 +126,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/">) {
           {result.total === 0 && (
             <p className="mt-2 max-w-3xl">
               Prova färre ord, skriv början av ordet med en stjärna (till exempel <strong>polh*</strong>)
-              {fuzzy ? "." : " eller kryssa i att stavfel ska tillåtas."} Katalogerna från före 1913 är bara sökbara på
-              första uppslagsordet per sida, så bläddra gärna bland ämnena där.
+              {fuzzy ? "." : " eller kryssa i att stavfel ska tillåtas."} Texten i katalogerna från före 1913 är
+              maskinläst och innehåller fler fel, så bläddra gärna bland ämnena där också.
             </p>
           )}
           <ul className="mt-4 space-y-4">

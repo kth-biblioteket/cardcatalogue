@@ -54,8 +54,9 @@ export function CatalogueList({ catalogues, hideSearchLink = false }: { catalogu
           Äldre kataloger, 1827–1913
         </h2>
         <p className="mt-2 max-w-3xl">
-          De fyra äldsta katalogerna är ordnade efter ämne. Det som kom till efter 1848 finns i tillväxtkatalogerna, så
-          sök i samma ämne i alla fyra.
+          De fyra äldsta katalogerna är ordnade efter ämne. Texten på sidorna är maskinläst och går att söka i, men
+          handskrivna anteckningar och äldre stilar läses ofta fel. Det som kom till efter 1848 finns i
+          tillväxtkatalogerna, så sök i samma ämne i alla fyra.
         </p>
         <ul className="mt-4 space-y-3">
           {older.map((c) => {

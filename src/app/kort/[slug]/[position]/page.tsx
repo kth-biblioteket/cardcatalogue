@@ -149,7 +149,7 @@ export default async function CardPage({ params }: PageProps<"/kort/[slug]/[posi
           {card.ocrText && (
             <section aria-labelledby="ocr" className="card-shadow rounded-xl bg-white p-5">
               <h2 id="ocr" className="text-lg">
-                Text på kortet
+                Text på {unit.one === "sida" ? "sidan" : "kortet"}
               </h2>
               <p className="mt-1 text-sm text-kth-muted">
                 Texten är maskinläst och kan innehålla fel. Bilden är det som gäller.

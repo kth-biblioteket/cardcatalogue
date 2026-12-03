@@ -7,6 +7,9 @@
  * Idempotent: a catalogue's subjects and cards are replaced inside one
  * transaction, so it is safe to run again after fixing or improving the data.
  * Never writes to DATA_DIR.
+ *
+ * The four older catalogues have no OCR in the export. If scripts/ocr-old.sh has been run, its text
+ * (OCR_DIR, default ./ocr-old) is imported as ocrText and becomes searchable together with indexText.
  */
 import "dotenv/config";
 import fs from "node:fs";
@@ -16,6 +19,7 @@ import { CATALOGUES, imageRelPath, type CatalogueConfig } from "../src/lib/catal
 
 const db = new PrismaClient();
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "./data");
+const OCR_DIR = path.resolve(process.env.OCR_DIR ?? "./ocr-old");
 const BATCH = 5000;
 
 type RawCard = {
@@ -45,6 +49,29 @@ function clean(text: string | null | undefined): string | null {
   if (!text) return null;
   const t = text.replace(/^﻿/, "").trim();
   return t === "" ? null : t;
+}
+
+/**
+ * The 1913-1960 OCR often spaces out letters ("W e d e l l, G."), so the word is never found.
+ * Four or more single letters in a row, separated by single spaces, are joined into one word.
+ * Initials ("G. H. W.") have full stops and are left alone.
+ */
+export function joinSpacedLetters(text: string): string {
+  return text.replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}){3,}(?![\p{L}\p{N}])/gu, (m) => m.replace(/ /g, ""));
+}
+
+/** Text from scripts/ocr-old.sh for one page, without the stray bars and form feeds tesseract leaves. */
+function tesseractText(c: CatalogueConfig, position: number): string | null {
+  const file = path.join(OCR_DIR, c.folder.split("/").pop()!, `${String(position).padStart(c.filenameLen, "0")}.txt`);
+  if (!fs.existsSync(file)) return null;
+  const text = fs
+    .readFileSync(file, "utf8")
+    .replace(/\f/g, "")
+    .split("\n")
+    .map((l) => l.replace(/^[|!\]\[(){}:;.,\s]{1,3}(?=\S)/, "").trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
+  return clean(text);
 }
 
 /** Which picture numbers exist on disk. One readdir per folder, not one stat per card. */
@@ -101,7 +128,8 @@ async function importCatalogue(c: CatalogueConfig) {
       dropped++;
       continue;
     }
-    const ocrText = clean(x.ocrText);
+    const rawOcr = clean(x.ocrText) ?? (c.kind === "SYSTEMATIC" ? tesseractText(c, x.position) : null);
+    const ocrText = rawOcr && joinSpacedLetters(rawOcr);
     const indexText = clean([...new Set((x.indexTextList ?? []).map((i) => i.indexText))].join(" "));
     cards.push({
       catalogueSlug: c.slug,
