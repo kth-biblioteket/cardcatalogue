@@ -110,7 +110,13 @@ Första gången:
    under repots egna Settings, Secrets and variables, Actions.
 2. Webhook-mottagaren på `api.lib.kth.se` och `api-ref.lib.kth.se` måste känna till cardcatalogue.
 3. Lägg `docker-compose.yml`, `.env` och `cardcatalogue.env` i en katalog för appen på servern.
-4. Kopiera data till servern (nedan) och kör `docker compose up -d`.
+4. Kopiera data till servern (nedan).
+5. Pusha till `ref` (eller `main`). **Bara driftsättningen misslyckas första gången**: bygget går igenom och bilden pushas, men
+   paketet i ghcr.io blir privat första gången (bygget loggar in med `DEPLOY_TOKEN`), och servern kan då inte hämta
+   bilden. Gör paketet publikt: GitHub, organisationen `kth-biblioteket`, Packages, `cardcatalogue`, Package settings,
+   Change visibility, Public. Kör sedan om körningen (Actions, den misslyckade körningen, Re-run all jobs) eller pusha
+   igen. Efter det räcker en push. Det här görs bara en gång: `ref` och `main` delar paket.
+6. Kör `docker compose up -d` på servern om containern inte redan startats av webhooken, och sedan importen (nedan).
 
 Bildtaggen i `docker-compose.yml` är `${REPO_TYPE}` från `.env`: `ref` på referensservern. Kontrollera vilken tagg
 bygget faktiskt ger för `main` innan du sätter `REPO_TYPE` i produktion.
