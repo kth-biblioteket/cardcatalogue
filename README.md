@@ -108,7 +108,10 @@ Första gången:
    pennan (Edit) vid secreten, Repository access. Står det "Selected repositories" lägger du till `cardcatalogue`. Gör det för
    båda secrets (kräver ägare eller admin i organisationen, och repot måste finnas). Annars läggs de in per repo
    under repots egna Settings, Secrets and variables, Actions.
-2. Webhook-mottagaren på `api.lib.kth.se` och `api-ref.lib.kth.se` måste känna till cardcatalogue.
+2. Webhook-mottagaren (`api.lib.kth.se`, `api-ref.lib.kth.se`) väljer app på repots namn och kör `deploy.sh` i
+   `/local/docker/cardcatalogue` på servern. Där behöver inget konfigureras, men `docker-compose.yml` måste ligga i
+   den mappen. Saknas den skriver skriptet ändå "Deployment completed successfully", så ett grönt `deploy`-jobb i
+   GitHub visar bara att anropet skickades, inte att något startade.
 3. Lägg `docker-compose.yml`, `.env` och `cardcatalogue.env` i en katalog för appen på servern.
 4. Kopiera data till servern (nedan).
 5. Pusha till `ref` (eller `main`). **Bara driftsättningen misslyckas första gången**: bygget går igenom och bilden pushas, men
@@ -118,8 +121,9 @@ Första gången:
    igen. Efter det räcker en push. Det här görs bara en gång: `ref` och `main` delar paket.
 6. Kör `docker compose up -d` på servern om containern inte redan startats av webhooken, och sedan importen (nedan).
 
-Bildtaggen i `docker-compose.yml` är `${REPO_TYPE}` från `.env`: `ref` på referensservern. Kontrollera vilken tagg
-bygget faktiskt ger för `main` innan du sätter `REPO_TYPE` i produktion.
+Bildtaggen i `docker-compose.yml` är `${REPO_TYPE}` från `.env`, och CI sätter den till grenens namn: `ref` på
+referensservern och `main` i produktion. Det finns ingen `latest`-tagg. Står det fel i `.env` svarar Docker
+"manifest unknown".
 
 ### Kopiera data till servern
 
