@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
+import { AddToOrder } from "@/components/add-to-order";
 import { CatalogueList } from "@/components/catalogue-list";
 import { formatNumber, getCatalogueConfig, unitFor } from "@/lib/catalogues";
 import { db } from "@/lib/db";
@@ -159,6 +160,14 @@ export default async function SearchPage({ searchParams }: PageProps<"/">) {
                     </Link>
                     <p className="text-sm text-kth-muted">{titles.get(h.catalogueSlug) ?? h.catalogueSlug}</p>
                     <Snippet text={h.snippet} />
+                    <div className="mt-3">
+                      <AddToOrder
+                        compact
+                        slug={h.catalogueSlug}
+                        position={h.position}
+                        label={`${unit.cap} ${formatNumber(h.position)}, ${titles.get(h.catalogueSlug) ?? h.catalogueSlug}`}
+                      />
+                    </div>
                   </div>
                 </li>
               );

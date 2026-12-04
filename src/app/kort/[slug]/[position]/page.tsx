@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AddToOrder } from "@/components/add-to-order";
 import { formatNumber, unitFor } from "@/lib/catalogues";
 import { db } from "@/lib/db";
 import { imageUrl } from "@/lib/urls";
@@ -145,7 +146,12 @@ export default async function CardPage({ params }: PageProps<"/kort/[slug]/[posi
           </figcaption>
         </figure>
 
-        <aside>
+        <aside className="space-y-6">
+          <AddToOrder
+            slug={slug}
+            position={position}
+            label={`${unit.cap} ${formatNumber(position)}, ${catalogue.tabTitleSv}`}
+          />
           {card.ocrText && (
             <section aria-labelledby="ocr" className="card-shadow rounded-xl bg-white p-5">
               <h2 id="ocr" className="text-lg">

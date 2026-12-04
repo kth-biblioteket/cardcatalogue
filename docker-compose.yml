@@ -25,6 +25,15 @@ services:
       # Must match both the Traefik PathPrefix below AND the BASE_PATH the
       # image was built with (see Dockerfile).
       BASE_PATH: ${PATHPREFIX}
+      # Beställningsformuläret, se .env.example
+      ORDER_TO: ${ORDER_TO}
+      MAIL_FROM: ${MAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_SECURE: ${SMTP_SECURE}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      APP_URL: ${APP_URL}
     volumes:
       - "/local/docker/cardcatalogue/data:/data:ro"
     depends_on:

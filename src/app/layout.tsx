@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
 import Link from "next/link";
+import { OrderLink } from "@/components/order-link";
 import { assetUrl } from "@/lib/urls";
 import "./globals.css";
 
@@ -49,6 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   <Link href="/katalog" className={navLink}>
                     Kataloger
                   </Link>
+                </li>
+                <li>
+                  <OrderLink className={navLink} />
                 </li>
               </ul>
             </nav>
