@@ -29,6 +29,9 @@ function transport() {
     host,
     port,
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
+    // The internal relay may present a certificate that does not validate. Verification stays on unless
+    // SMTP_ALLOW_SELF_SIGNED=true, which turns it off for the STARTTLS upgrade only.
+    tls: process.env.SMTP_ALLOW_SELF_SIGNED === "true" ? { rejectUnauthorized: false } : undefined,
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD ?? "" } : undefined,
   });
 }

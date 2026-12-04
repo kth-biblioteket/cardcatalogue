@@ -45,8 +45,28 @@ npm run import                                         # ca 50 s; kan köras om,
 npm run dev                                            # http://localhost:3004
 ```
 
+Beställningsformuläret skickar mejl via SMTP. Utan `SMTP_HOST` skrivs mejlet bara till loggen. Vill du prova
+formuläret lokalt med `npm run dev` lägger du `ORDER_TO=någon@adress` i `.env` (Next läser bara `.env`). Kör du appen
+i Docker lägger du inställningarna i `cardcatalogue.env` (kopiera `cardcatalogue.env.example`).
+
 `npm run import -- 1913-1960` importerar bara en katalog. Importen ersätter katalogens kort och ämnen i en
 transaktion.
+
+## Databas
+
+**Lösenord.** Lokalt duger vad som helst (`devpass`). På servern genererar du ett eget, bara bokstäver och siffror så
+att det fungerar i `DATABASE_URL`:
+
+```bash
+openssl rand -hex 24
+```
+
+Lösenordet läggs i `DB_PASSWORD` i `.env` (samma värde i `DATABASE_URL` lokalt). Postgres sätter det första gången
+volymen skapas. Räcker inte att ändra filen senare: byt lösenordet i databasen, eller radera volymen och importera om.
+
+**pgAdmin (lokalt).** Dev-databasen publiceras på port 5436. Registrera en server med host `localhost`, port `5436`,
+databas och användare `cardcatalogue` och lösenordet från `.env`. Produktionsdatabasen publiceras inte utanför Docker.
+Titta i den via SSH-tunnel eller `docker compose exec cardcatalogue-db psql -U cardcatalogue`.
 
 ## Sökning
 
@@ -61,7 +81,10 @@ Koden är `src/lib/search.ts`. Uttrycken där måste vara exakt desamma som i mi
 
 `docker-compose.yml` + `Dockerfile`, samma mönster som publicomtools: avbilden byggs av CI till
 `ghcr.io/kth-biblioteket/cardcatalogue`, körs på `apps-net` bakom Traefik under `PATHPREFIX`. Rådata monteras
-skrivskyddat från `/local/docker/cardcatalogue/data`. Efter första deployen och efter dataändringar:
+skrivskyddat från `/local/docker/cardcatalogue/data`. Servern behöver två filer bredvid `docker-compose.yml`: `.env`
+(från `.env.example`, för Compose) och `cardcatalogue.env` (från `cardcatalogue.env.example`, läggs i containern:
+mejlinställningar för beställningsformuläret). Serverns `.env` har bara `TZ`, `DB_*`, `REPO_TYPE`, `DOMAIN_NAME` och
+`PATHPREFIX`. Ta inte med `DATABASE_URL` och `DATA_DIR`: Compose bygger den första och `Dockerfile` sätter den andra. Efter första deployen och efter dataändringar:
 
 ```bash
 docker compose exec cardcatalogue npx tsx scripts/import.ts

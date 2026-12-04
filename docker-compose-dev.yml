@@ -44,6 +44,10 @@ services:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@cardcatalogue-db:5432/${DB_DATABASE}
       DATA_DIR: /app/data
       WATCHPACK_POLLING: "true"
+    # Mail settings for the order form. Optional locally: without the file the mail is only logged.
+    env_file:
+      - path: cardcatalogue.env
+        required: false
     ports:
       - "3004:3004"
     volumes:
