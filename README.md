@@ -95,6 +95,26 @@ Servern behöver två filer bredvid `docker-compose.yml`: `.env` (från `.env.ex
 beställningsformuläret). Serverns `.env` har bara `TZ`, `DB_*`, `REPO_TYPE`, `DOMAIN_NAME` och `PATHPREFIX`. Ta inte
 med `DATABASE_URL` och `DATA_DIR`: Compose bygger den första och `Dockerfile` sätter den andra.
 
+### Driftsättning
+
+Push till `main` bygger en bild till `ghcr.io/kth-biblioteket/cardcatalogue` och driftsätter på `apps.lib.kth.se` via
+webhook (`.github/workflows/deploy_main.yml`). Push till `ref` gör samma sak på `apps-ref.lib.kth.se`
+(`deploy_ref.yml`). Migreringar körs automatiskt när containern startar. Importen av rådata körs för hand, se nedan.
+
+Första gången:
+
+1. Secrets i GitHub: `DEPLOY_TOKEN` och `WEBHOOK_SECRET` (samma som för de andra apparna). Ligger de på
+   organisationsnivå ger du repot åtkomst: organisationen, Settings, Secrets and variables, Actions, klicka på
+   pennan (Edit) vid secreten, Repository access. Står det "Selected repositories" lägger du till `cardcatalogue`. Gör det för
+   båda secrets (kräver ägare eller admin i organisationen, och repot måste finnas). Annars läggs de in per repo
+   under repots egna Settings, Secrets and variables, Actions.
+2. Webhook-mottagaren på `api.lib.kth.se` och `api-ref.lib.kth.se` måste känna till cardcatalogue.
+3. Lägg `docker-compose.yml`, `.env` och `cardcatalogue.env` i en katalog för appen på servern.
+4. Kopiera data till servern (nedan) och kör `docker compose up -d`.
+
+Bildtaggen i `docker-compose.yml` är `${REPO_TYPE}` från `.env`: `ref` på referensservern. Kontrollera vilken tagg
+bygget faktiskt ger för `main` innan du sätter `REPO_TYPE` i produktion.
+
 ### Kopiera data till servern
 
 Rådata monteras skrivskyddat från `/local/docker/cardcatalogue/data`, som containern ser som `/data` (`DATA_DIR`).
