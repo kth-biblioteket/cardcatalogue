@@ -62,7 +62,7 @@ transaktion.
 
 ## Databas
 
-**Lösenord.** Lokalt duger vad som helst (`devpass`). På servern genererar du ett eget, bara bokstäver och siffror så
+**Lösenord.** Lokalt duger vad som helst. På servern genererar du ett eget, bara bokstäver och siffror så
 att det fungerar i `DATABASE_URL`:
 
 ```bash
