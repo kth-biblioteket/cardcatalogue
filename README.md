@@ -17,11 +17,19 @@ data/
     pictures/<NNN>/<NNNNNNNN>.jpg   1000 bilder per undermapp (kort 143106 → 143/00143106.jpg)
     ocr/<NNN>/<NNNNNNNN>.txt        OCR per kort (samma text finns även i cards.json)
     metadata/{cards,catalogue,subjects}.json
-  1827-1913/                    fyra delkataloger, ordnade efter ämne, ingen OCR
+  1827-1913/                    fyra delkataloger, ordnade efter ämne, ingen OCR i exporten
     1848/  1849-1853/  1854-1887/  1888-1913/
       pictures/<NNNN>.jpg           platt
       metadata/{cards,catalogue,subjects}.json + subjects_sv.csv, subjects_en.csv
+  ocr-old/                      egen OCR för de fyra äldre katalogerna (skapas av scripts/ocr-old.sh)
+    1848/  1849-1853/  1854-1887/  1888-1913/
+      <NNNN>.txt                    tesseract, 1950 sidor
 ```
+
+`ocr-old/` är inte en del av leveransen utan vår egen text. Den läses av importen (`OCR_DIR`, som standard
+`DATA_DIR/ocr-old`) och måste följa med när `data/` kopieras till servern. Utan den blir de äldre katalogerna utan
+OCR vid nästa import. Skapa om den med `scripts/ocr-old.sh` (kräver `tesseract` med språken swe, deu, fra, eng och lat,
+cirka 10 minuter).
 
 Mapplayouten och filnamnsreglerna finns i `src/lib/catalogues.ts`.
 
@@ -80,11 +88,65 @@ Koden är `src/lib/search.ts`. Uttrycken där måste vara exakt desamma som i mi
 ## Produktion
 
 `docker-compose.yml` + `Dockerfile`, samma mönster som publicomtools: avbilden byggs av CI till
-`ghcr.io/kth-biblioteket/cardcatalogue`, körs på `apps-net` bakom Traefik under `PATHPREFIX`. Rådata monteras
-skrivskyddat från `/local/docker/cardcatalogue/data`. Servern behöver två filer bredvid `docker-compose.yml`: `.env`
-(från `.env.example`, för Compose) och `cardcatalogue.env` (från `cardcatalogue.env.example`, läggs i containern:
-mejlinställningar för beställningsformuläret). Serverns `.env` har bara `TZ`, `DB_*`, `REPO_TYPE`, `DOMAIN_NAME` och
-`PATHPREFIX`. Ta inte med `DATABASE_URL` och `DATA_DIR`: Compose bygger den första och `Dockerfile` sätter den andra. Efter första deployen och efter dataändringar:
+`ghcr.io/kth-biblioteket/cardcatalogue`, körs på `apps-net` bakom Traefik under `PATHPREFIX`.
+
+Servern behöver två filer bredvid `docker-compose.yml`: `.env` (från `.env.example`, för Compose) och
+`cardcatalogue.env` (från `cardcatalogue.env.example`, läggs i containern: mejlinställningar för
+beställningsformuläret). Serverns `.env` har bara `TZ`, `DB_*`, `REPO_TYPE`, `DOMAIN_NAME` och `PATHPREFIX`. Ta inte
+med `DATABASE_URL` och `DATA_DIR`: Compose bygger den första och `Dockerfile` sätter den andra.
+
+### Kopiera data till servern
+
+Rådata monteras skrivskyddat från `/local/docker/cardcatalogue/data`, som containern ser som `/data` (`DATA_DIR`).
+Mappen ska ha samma layout som `data/` ovan: `1913-1960/`, `1827-1913/` och `ocr-old/` direkt under den.
+`_problems/` behövs inte på servern. Utan `ocr-old/` blir de äldre katalogerna utan OCR vid nästa import.
+
+Kopieringen görs för hand, från din dator. Kommandona nedan använder SSH-aliaset `apps-ref` (referensservern):
+**byt ut det mot aktuell server**, till exempel `<användare>@<server>` eller ett annat alias i `~/.ssh/config`.
+Kör `rsync`-kommandona från projektets rotmapp (där `data/` ligger), så att `data/` pekar på rätt mapp.
+
+Mapparna under `/local/docker/` skapas med `sudo` och ägs av `root`, och din SSH-användare ska inte äga dem. För att
+`rsync` ska få skriva ger du därför mappen till din användare bara medan kopieringen pågår och tar tillbaka den
+efteråt. `sudo` kräver lösenord, så `ssh -t` behövs, och `sudo` går inte att använda inuti `rsync`. Gå inte via
+hemkatalogen: den ligger på rotdisken, som är för liten för 7 GB.
+
+1. Skapa mappen och ge den till din användare, tillfälligt:
+
+   ```bash
+   ssh -t apps-ref 'sudo mkdir -p /local/docker/cardcatalogue/data && sudo chown "$(whoami)" /local/docker/cardcatalogue/data'
+   ```
+
+2. Provkör. `-n` kopierar ingenting utan visar bara vad som skulle kopieras. Behåll snedstrecket efter `data/`: det gör att innehållet
+   kopieras och inte mappen i sig:
+
+   ```bash
+   rsync -avhn --no-owner --no-group --exclude _problems --exclude .gitignore data/ apps-ref:/local/docker/cardcatalogue/data/
+   ```
+
+3. Kopiera på riktigt, samma kommando utan `-n` och med `--progress`. Cirka 7 GB första gången. Avbryts det kör du
+   samma kommando igen, så fortsätter `rsync` där det slutade. Lägg inte till `--delete`, det raderar filer på servern
+   som inte finns lokalt:
+
+   ```bash
+   rsync -avh --progress --no-owner --no-group --exclude _problems --exclude .gitignore data/ apps-ref:/local/docker/cardcatalogue/data/
+   ```
+
+4. Ge tillbaka mappen till `root`:
+
+   ```bash
+   ssh -t apps-ref 'sudo chown -R root:root /local/docker/cardcatalogue/data'
+   ```
+
+5. Kontrollera på servern. Du ska se `1913-1960` (cirka 6,4 GB), `1827-1913` (cirka 800 MB) och `ocr-old` (cirka 7 MB), men
+   ingen `_problems`, och 1 950 textfiler i `ocr-old`. Kontrollera också att `/local` har gott om plats kvar:
+
+   ```bash
+   ssh apps-ref "du -sh /local/docker/cardcatalogue/data/*; find /local/docker/cardcatalogue/data/ocr-old -name '*.txt' | wc -l; df -h /local"
+   ```
+
+Vid en senare uppdatering av datan gör du om steg 1 (utan `mkdir`, bara `chown`), 3, 4 och 5.
+
+Efter första deployen och efter dataändringar körs importen:
 
 ```bash
 docker compose exec cardcatalogue npx tsx scripts/import.ts

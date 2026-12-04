@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # OCR för de fyra äldre katalogerna (1827–1913) med tesseract.
-# Läser bilder ur $DATA_DIR/1827-1913/<katalog>/pictures och skriver text till $OCR_DIR/<katalog>/NNNN.txt.
-# Rör aldrig data/. Redan körda sidor hoppas över, så skriptet kan avbrytas och startas om.
+# Läser bilder ur $DATA_DIR/1827-1913/<katalog>/pictures och skriver text till $OCR_DIR/<katalog>/NNNN.txt,
+# som standard $DATA_DIR/ocr-old. Bilder och metadata ändras aldrig, bara den egna mappen ocr-old skapas.
+# Redan körda sidor hoppas över, så skriptet kan avbrytas och startas om.
 # Användning: scripts/ocr-old.sh [antal-sidor-per-katalog]   (utan argument: alla)
 set -euo pipefail
 DATA_DIR="${DATA_DIR:-./data}"
-OCR_DIR="${OCR_DIR:-./ocr-old}"
+OCR_DIR="${OCR_DIR:-$DATA_DIR/ocr-old}"
 LIMIT="${1:-0}"
 JOBS="${JOBS:-8}"
 

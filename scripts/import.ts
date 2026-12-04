@@ -9,7 +9,7 @@
  * Never writes to DATA_DIR.
  *
  * The four older catalogues have no OCR in the export. If scripts/ocr-old.sh has been run, its text
- * (OCR_DIR, default ./ocr-old) is imported as ocrText and becomes searchable together with indexText.
+ * (OCR_DIR, default DATA_DIR/ocr-old) is imported as ocrText and becomes searchable together with indexText.
  */
 import "dotenv/config";
 import fs from "node:fs";
@@ -19,7 +19,7 @@ import { CATALOGUES, imageRelPath, type CatalogueConfig } from "../src/lib/catal
 
 const db = new PrismaClient();
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "./data");
-const OCR_DIR = path.resolve(process.env.OCR_DIR ?? "./ocr-old");
+const OCR_DIR = path.resolve(process.env.OCR_DIR ?? path.join(DATA_DIR, "ocr-old"));
 const BATCH = 5000;
 
 type RawCard = {

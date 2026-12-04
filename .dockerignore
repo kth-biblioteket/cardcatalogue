@@ -6,4 +6,3 @@ cardcatalogue.env
 src/generated
 # Rådata (8 GB) tas aldrig med i avbilden; den monteras som volym på /data
 data
-ocr-old
