@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToOrder } from "@/components/add-to-order";
+import { JumpForm } from "@/components/jump-form";
 import { formatNumber, unitFor } from "@/lib/catalogues";
 import { db } from "@/lib/db";
-import { imageUrl } from "@/lib/urls";
+import { appUrl, imageUrl } from "@/lib/urls";
 
 export const dynamic = "force-dynamic";
 
@@ -94,27 +95,7 @@ export default async function CardPage({ params }: PageProps<"/kort/[slug]/[posi
               </Link>
             ))}
           </nav>
-          <form action={`/katalog/${slug}`} method="get" className="flex items-center gap-1.5">
-            <label htmlFor="pos" className="sr-only">
-              Gå till {unit.one} nummer
-            </label>
-            <input
-              id="pos"
-              name="pos"
-              type="number"
-              min={1}
-              max={last}
-              placeholder="Nummer"
-              required
-              className="w-28 rounded-full border border-kth-line bg-white px-4 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              className="inline-flex h-9 items-center rounded-md bg-kth-blue px-5 text-sm font-medium text-white shadow hover:bg-kth-blue/90"
-            >
-              Gå
-            </button>
-          </form>
+          <JumpForm slug={slug} max={last} unit={unit.one} fallbackAction={appUrl(`/katalog/${slug}`)} variant="card" />
         </div>
       </div>
 

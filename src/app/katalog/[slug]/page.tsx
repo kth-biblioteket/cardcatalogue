@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { catalogueLabel, formatNumber, getCatalogueConfig, unitFor, yearLabel } from "@/lib/catalogues";
+import { JumpForm } from "@/components/jump-form";
 import { db } from "@/lib/db";
+import { appUrl } from "@/lib/urls";
 
 export const dynamic = "force-dynamic";
 
@@ -107,28 +109,7 @@ export default async function CataloguePage({ params, searchParams }: PageProps<
       </p>
 
       <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4">
-        <form method="get" className="flex items-end gap-2">
-          <div>
-            <label htmlFor="pos" className="block text-sm font-medium">
-              Gå till {unit.one} nummer
-            </label>
-            <input
-              id="pos"
-              name="pos"
-              type="number"
-              min={1}
-              max={catalogue.cardCount}
-              required
-              className="mt-1 w-36 rounded-md border border-kth-line bg-white px-3 py-2"
-            />
-          </div>
-          <button
-            type="submit"
-            className="inline-flex h-10 items-center rounded-md bg-kth-blue px-6 text-sm font-medium text-white shadow hover:bg-kth-blue/90"
-          >
-            Gå
-          </button>
-        </form>
+        <JumpForm slug={slug} max={catalogue.cardCount} unit={unit.one} fallbackAction={appUrl(`/katalog/${slug}`)} variant="catalogue" />
         <Link href={`/kort/${slug}/1`} className="prose-link py-2">
           Börja från första {unit.one === "sida" ? "sidan" : "kortet"}
         </Link>

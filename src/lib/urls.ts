@@ -12,6 +12,14 @@ export function imageUrl(slug: string, position: number, width?: (typeof IMAGE_W
   return `${base()}/api/image/${slug}/${position}${width ? `?w=${width}` : ""}`;
 }
 
+/**
+ * A page of this app, for a hand-built <form action>. <Link> and redirect() add BASE_PATH by themselves, but a plain
+ * form action does not, so under a path prefix (/cardcatalogue) it would end up on a 404.
+ */
+export function appUrl(path: string): string {
+  return `${base()}${path}`;
+}
+
 /** A file in public/ */
 export function assetUrl(path: string): string {
   return `${base()}${path}`;
