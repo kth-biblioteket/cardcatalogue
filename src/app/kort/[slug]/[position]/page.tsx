@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToOrder } from "@/components/add-to-order";
+import { ZoomImage } from "@/components/zoom-image";
 import { JumpForm } from "@/components/jump-form";
 import { formatNumber, unitFor } from "@/lib/catalogues";
 import { db } from "@/lib/db";
@@ -103,14 +104,10 @@ export default async function CardPage({ params }: PageProps<"/kort/[slug]/[posi
         <figure>
           <div className="rounded-xl bg-kth-sand p-4 sm:p-6">
             {card.hasImage ? (
-              <a href={imageUrl(slug, position)} target="_blank" rel="noopener" className="block rounded-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imageUrl(slug, position, 1600)}
-                  alt={card.ocrText ? `${unit.cap} med texten: ${card.ocrText.slice(0, 160)}` : `${unit.cap} ${position}`}
-                  className="scan h-auto w-full rounded-sm bg-white"
-                />
-              </a>
+              <ZoomImage
+                src={imageUrl(slug, position, 1600)}
+                alt={card.ocrText ? `${unit.cap} med texten: ${card.ocrText.slice(0, 160)}` : `${unit.cap} ${position}`}
+              />
             ) : (
               <p className="rounded-md bg-white p-10 text-kth-muted">Bilden saknas för det här kortet.</p>
             )}
@@ -123,7 +120,6 @@ export default async function CardPage({ params }: PageProps<"/kort/[slug]/[posi
             >
               <div className="absolute inset-y-0 left-0 rounded-full bg-kth-blue" style={{ width: `${Math.max(where, 0.6)}%` }} />
             </div>
-            <p className="mt-2 text-sm text-kth-muted">Klicka på bilden för att öppna originalet i full storlek.</p>
           </figcaption>
         </figure>
 
