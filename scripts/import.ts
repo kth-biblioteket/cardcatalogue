@@ -6,7 +6,8 @@
  *
  * Idempotent: a catalogue's subjects and cards are replaced inside one
  * transaction, so it is safe to run again after fixing or improving the data.
- * Never writes to DATA_DIR.
+ * Never writes to DATA_DIR. Corrections made on the admin pages (CardEdit) are kept: they are applied again to the
+ * imported cards.
  *
  * The four older catalogues have no OCR in the export. If scripts/ocr-old.sh has been run, its text
  * (OCR_DIR, default DATA_DIR/ocr-old) is imported as ocrText and becomes searchable together with indexText.
@@ -15,6 +16,7 @@ import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
+import { searchTextOf } from "../src/lib/card-text";
 import { CATALOGUES, imageRelPath, type CatalogueConfig } from "../src/lib/catalogues";
 
 const db = new PrismaClient();
@@ -138,9 +140,28 @@ async function importCatalogue(c: CatalogueConfig) {
       hasImage,
       ocrText,
       indexText,
-      searchText: [ocrText, indexText].filter(Boolean).join("\n") || null,
+      searchText: searchTextOf(ocrText, indexText),
     });
   }
+  // Corrections made on the admin pages (CardEdit) are put back on top of the imported cards, since the cards are
+  // deleted and recreated below. The imported values are refreshed in the CardEdit rows.
+  const edits = await db.cardEdit.findMany({ where: { catalogueSlug: c.slug } });
+  const editByPosition = new Map(edits.map((e) => [e.position, e]));
+  let editsApplied = 0;
+  const refreshed: { position: number; importedHidden: boolean; importedOcrText: string | null }[] = [];
+  for (const card of cards) {
+    const e = editByPosition.get(card.position);
+    if (!e) continue;
+    editsApplied++;
+    refreshed.push({ position: card.position, importedHidden: card.hidden ?? false, importedOcrText: card.ocrText ?? null });
+    if (e.hidden !== null) card.hidden = e.hidden;
+    if (e.ocrText !== null) {
+      card.ocrText = e.ocrText || null;
+      card.searchText = searchTextOf(card.ocrText, card.indexText);
+    }
+  }
+  const editsLost = edits.length - editsApplied;
+
   const imageCount = cards.filter((x) => x.hasImage).length;
   const noImage = cards.length - imageCount;
   const stray = [...onDisk].filter((p) => !byPos.has(p)).length;
@@ -198,6 +219,12 @@ async function importCatalogue(c: CatalogueConfig) {
       for (let i = 0; i < cards.length; i += BATCH) {
         await tx.card.createMany({ data: cards.slice(i, i + BATCH) });
       }
+      for (const r of refreshed) {
+        await tx.cardEdit.update({
+          where: { catalogueSlug_position: { catalogueSlug: c.slug, position: r.position } },
+          data: { importedHidden: r.importedHidden, importedOcrText: r.importedOcrText },
+        });
+      }
     },
     { timeout: 10 * 60 * 1000, maxWait: 60 * 1000 },
   );
@@ -208,6 +235,8 @@ async function importCatalogue(c: CatalogueConfig) {
       (dropped ? `, ${dropped} rows without picture skipped` : "") +
       (noImage ? `, ${noImage} kept WITHOUT picture` : "") +
       (stray ? `, ${stray} picture file(s) not in cards.json` : "") +
+      (edits.length ? `, ${editsApplied} admin correction(s) kept` : "") +
+      (editsLost ? `, ${editsLost} admin correction(s) for cards that no longer exist` : "") +
       (cards.every((x) => x.ocrText === null) ? "" : `, ${cards.filter((x) => x.ocrText).length} with OCR`) +
       ` (example path: ${imageRelPath(c, cards[0]?.position ?? 1)})`,
   );

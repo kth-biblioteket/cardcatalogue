@@ -133,6 +133,7 @@ export default async function CataloguePage({
     orderBy: [{ position: "asc" }],
   });
   const tree = buildTree(subjects);
+  const info = await db.catalogueInfo.findUnique({ where: { catalogueSlug: slug } });
   const samples = SAMPLE_SCANS[slug] ?? [];
 
   return (
@@ -154,6 +155,15 @@ export default async function CataloguePage({
               ? "ordnade efter ämne."
               : "ordnade alfabetiskt och sökbara i hela texten."}
           </p>
+          {info?.intro && (
+            <div className="mt-4 max-w-3xl space-y-3 text-lg leading-snug">
+              {info.intro.split(/\n{2,}/).map((paragraph, i) => (
+                <p key={i} className="whitespace-pre-line">
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+          )}
 
           <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4">
             <JumpForm

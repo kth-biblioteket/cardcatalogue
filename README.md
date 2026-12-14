@@ -58,7 +58,27 @@ formuläret lokalt med `npm run dev` lägger du `ORDER_TO=någon@adress` i `.env
 i Docker lägger du inställningarna i `cardcatalogue.env` (kopiera `cardcatalogue.env.example`).
 
 `npm run import -- 1913-1960` importerar bara en katalog. Importen ersätter katalogens kort och ämnen i en
-transaktion.
+transaktion. Det som har ändrats på adminsidorna (dolda kort, rättad text) finns kvar: importen lägger tillbaka det.
+
+## Administration (`/admin`)
+
+Personalen loggar in med sitt KTH-konto och kan skriva en text om varje katalog, dölja kort och rätta den maskinlästa
+texten på dem. Inloggningen fungerar som i publicomtools: `librarytools-auth` (`/mrbs/login`) sköter inloggningen,
+`src/proxy.ts` verifierar dess token (`kth_identity`) och appen sparar inloggningen i en egen signerad cookie
+(`cardcatalogue_session`). Det finns ingen användartabell, rollen avgörs vid varje anrop.
+
+| Roll | Får |
+| --- | --- |
+| Innehåll (`CONTENT_*`) | skriva texter om katalogerna |
+| Redaktör (`EDITOR_*`) | också dölja kort och rätta texten på dem |
+| IT (`IT_*`) | allt, och se ändringsloggen |
+
+Roller sätts i `cardcatalogue.env` med e-postadresser (`IT_EMAILS`, `EDITOR_EMAILS`, `CONTENT_EMAILS`) och/eller
+KTH-grupper (`IT_GROUPS`, …); den högsta rollen gäller. Se `cardcatalogue.env.example`. Lokalt med `npm run dev` ger
+`DEV_AUTH_BYPASS=true` i `.env` en inloggad admin utan KTH-inloggning (`DEV_ROLE` väljer roll).
+
+Ändringarna sparas i tabellerna `CardEdit`, `CatalogueInfo` och `AdminLog`, inte bara på korten, eftersom importen
+raderar och återskapar korten. En rättning skrivs både dit och på kortet, så sökningen ser den direkt.
 
 ## Databas
 
@@ -189,4 +209,6 @@ docker compose exec cardcatalogue npx tsx scripts/import.ts
 - "Beställ"-knappen från Softagent finns inte med än.
 - UI:t är bara på svenska än. Svenska och engelska namn finns redan i databasen.
 - Bilderna skalas om i farten med `sharp`. Lägg till en diskcache eller CDN om belastningen kräver det.
-- Katalogtexterna (`description`/`about`, HTML från Softagent) är importerade men visas inte.
+- Katalogtexterna (`description`/`about`, HTML från Softagent) är importerade men visas inte. Texterna som skrivs på
+  adminsidan (`CatalogueInfo`) visas.
+- Beställningar sparas inte, de skickas bara som mejl.

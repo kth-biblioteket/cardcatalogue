@@ -67,3 +67,45 @@ model Card {
 
   @@id([catalogueSlug, position])
 }
+
+/// A correction made on the admin pages to one card: hidden, and/or a corrected OCR text. The row exists only while
+/// something differs from the import. Cards are deleted and recreated by scripts/import.ts, so the corrections live
+/// here, without a relation to Card, and the import puts them back (and refreshes the imported* columns).
+model CardEdit {
+  catalogueSlug   String
+  position        Int
+  /// null = not changed here, the imported value is used
+  hidden          Boolean?
+  /// null = not corrected, the imported text is used. "" = corrected to no text.
+  ocrText         String?
+  /// What the import gave this card, so the correction can be compared with it and undone
+  importedHidden  Boolean
+  importedOcrText String?
+  editedBy        String
+  editedAt        DateTime @default(now())
+
+  @@id([catalogueSlug, position])
+}
+
+/// Text about a catalogue written on the admin pages and shown on its page. Separate from Catalogue.descriptionSv
+/// and aboutSv, which the import fills and overwrites.
+model CatalogueInfo {
+  catalogueSlug String   @id
+  /// Plain text, shown at the top of the catalogue page
+  intro         String?
+  editedBy      String
+  editedAt      DateTime @default(now())
+}
+
+/// What was changed on the admin pages, by whom and when.
+model AdminLog {
+  id     Int      @id @default(autoincrement())
+  at     DateTime @default(now())
+  who    String
+  /// e.g. "kort 1913-1960/100"
+  target String
+  /// e.g. "dolt", "OCR-text rättad", "text om katalogen ändrad"
+  action String
+
+  @@index([at])
+}
